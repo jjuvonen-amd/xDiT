@@ -71,6 +71,29 @@ def block_list(model):
     ]
 
 
+def fp32_truth(a, calls_all):
+    """diffusers' transformer in fp32 on the dumped (bf16) inputs: the reference both bf16 paths are judged by."""
+    from diffusers import Kandinsky6Transformer3DModel
+
+    device = torch.device("cuda", 0)
+    torch.cuda.set_device(device)
+    model = Kandinsky6Transformer3DModel.from_pretrained(
+        a.model, subfolder="transformer", torch_dtype=torch.float32, local_files_only=True
+    ).to(device).eval()
+    calls = torch.load(f"{a.dump}/calls.pt")
+    if calls_all is None:
+        calls_all = list(range(len(calls)))
+    truth = {}
+    for ci in calls_all:
+        kw = call_kwargs(calls[ci], device)
+        kw = {k: (v.float() if isinstance(v, torch.Tensor) and v.is_floating_point() else v) for k, v in kw.items()}
+        with torch.no_grad():
+            out = model(**kw)
+        truth[ci] = tuple(o.cpu() for o in out)
+        print(f"call {ci}: dump vs fp32 rel {[rel(d, t) for d, t in zip(calls[ci]['out'], truth[ci])]}", flush=True)
+    torch.save(truth, f"{a.dump}/truth_fp32.pt")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--dump", required=True)
@@ -81,8 +104,18 @@ def main():
     p.add_argument("--calls", default="0")
     p.add_argument("--json_out", default=None)
     p.add_argument("--compile", action="store_true", help="torch.compile each text/fused block, as the runner does")
+    p.add_argument("--model", default=MODEL)
+    p.add_argument("--fp32_truth", action="store_true", help="run diffusers in fp32 on every call; save {dump}/truth_fp32.pt")
+    p.add_argument("--emulate_casts", action="store_true", help="torch._inductor.config.emulate_precision_casts = True")
     a = p.parse_args()
 
+    calls_all = [int(c) for c in a.calls.split(",")] if a.calls != "all" else None
+    if a.fp32_truth:
+        return fp32_truth(a, calls_all)
+    if a.emulate_casts:
+        import torch._inductor.config as inductor_config
+
+        inductor_config.emulate_precision_casts = True
     rank, engine_config = init(a.ulysses, a.ring, a.backend)
     from types import SimpleNamespace
 
@@ -93,7 +126,7 @@ def main():
 
     device = torch.device("cuda", torch.cuda.current_device())
     port = xFuserKandinsky6Transformer3DWrapper.from_pretrained(
-        MODEL, subfolder="transformer", torch_dtype=torch.bfloat16, local_files_only=True
+        a.model, subfolder="transformer", torch_dtype=torch.bfloat16, local_files_only=True
     ).to(device).eval()
     view = SimpleNamespace(
         transformer=SimpleNamespace(
@@ -110,19 +143,23 @@ def main():
             for i in range(len(blocks)):
                 blocks[i] = torch.compile(blocks[i])
     calls = torch.load(f"{a.dump}/calls.pt")
+    if calls_all is None:
+        calls_all = list(range(len(calls)))
+    truth_path = f"{a.dump}/truth_fp32.pt"
+    truth = torch.load(truth_path) if os.path.exists(truth_path) else None
     results = {}
 
     if a.ab:
         from diffusers import Kandinsky6Transformer3DModel
 
         ref = Kandinsky6Transformer3DModel.from_pretrained(
-            MODEL, subfolder="transformer", torch_dtype=torch.bfloat16, local_files_only=True
+            a.model, subfolder="transformer", torch_dtype=torch.bfloat16, local_files_only=True
         ).to(device).eval()
         # Same weights, both loaded by from_pretrained (fp32 modules kept fp32 in both).
         ref_sd, port_sd = ref.state_dict(), port.state_dict()
         assert ref_sd.keys() == port_sd.keys(), set(ref_sd) ^ set(port_sd)
         assert all(torch.equal(ref_sd[k], port_sd[k]) and ref_sd[k].dtype == port_sd[k].dtype for k in ref_sd)
-        for ci in [int(c) for c in a.calls.split(",")]:
+        for ci in calls_all:
             kw = call_kwargs(calls[ci], device)
             ref_outs, port_outs = [], []
             hooks = []
@@ -158,11 +195,14 @@ def main():
             print(f"call {ci}: {json.dumps(res)}", flush=True)
             results[ci] = res
     else:
-        for ci in [int(c) for c in a.calls.split(",")]:
+        for ci in calls_all:
             kw = call_kwargs(calls[ci], device)
             with torch.no_grad():
                 out = port(**kw)
             res = {"rel_l2_vs_dump": [rel(o, d) for o, d in zip(out, calls[ci]["out"])]}
+            if truth is not None:
+                res["rel_l2_vs_fp32"] = [rel(o, t) for o, t in zip(out, truth[ci])]
+                res["dump_rel_l2_vs_fp32"] = [rel(d, t) for d, t in zip(calls[ci]["out"], truth[ci])]
             if rank == 0:
                 print(f"call {ci} u{a.ulysses} r{a.ring} {a.backend}{' compile' if a.compile else ''}: {json.dumps(res)}", flush=True)
             results[ci] = res

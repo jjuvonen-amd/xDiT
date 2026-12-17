@@ -31,12 +31,15 @@ def main():
     p.add_argument("--steps", type=int, default=10)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--decode", action="store_true")
+    p.add_argument("--model", default=MODEL)
+    p.add_argument("--guidance", type=float, default=1.0)
+    p.add_argument("--negative_prompt", default=None)
     a = p.parse_args()
     os.makedirs(a.out, exist_ok=True)
 
     from diffusers import Kandinsky6TI2VAPipeline
     
-    pipe = Kandinsky6TI2VAPipeline.from_pretrained(MODEL, torch_dtype=torch.bfloat16).to("cuda")
+    pipe = Kandinsky6TI2VAPipeline.from_pretrained(a.model, torch_dtype=torch.bfloat16).to("cuda")
     tr = pipe.transformer
     calls = []
     orig_forward = tr.forward
@@ -60,7 +63,8 @@ def main():
         width=a.width,
         num_frames=a.num_frames,
         num_inference_steps=a.steps,
-        guidance_scale=1.0,
+        guidance_scale=a.guidance,
+        negative_prompt=a.negative_prompt,
         generator=gen,
         output_type="latent",
         return_dict=False,
