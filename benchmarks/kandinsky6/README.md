@@ -19,3 +19,6 @@ dumps under `/work/ref`, and GPUs shared through brr.
 | `chain_e2e.sh` | `xdit` end to end: CFG parallel x Ulysses + compile (T2AV and I2AV), distill, recompiles over three prompts. |
 | `compare_audio_spec.py` | Audio of two mp4s by STFT magnitude and RMS envelope (phase-insensitive). |
 | `diag_load.py`, `diag_run.py`, `diag_steps.py` | Load as `xdit` does; report dtypes, time one call, profile or time pipeline calls by step count. |
+| `chain_maskfix4.sh` | `--use_torch_compile` with six prompts of different lengths in one process, per model (Kandinsky 6 Pro, LTX-2.5 distilled, Krea-2-Turbo), before and after the varlen-mask recompile fix, each with a fresh Inductor cache. |
+| `recompile_report.py` | Recompiles after the compile warm-up of an `xdit` log (`TORCH_LOGS=recompiles`), with reasons and per-batch times. |
+| `inductor_recompile_probe.py` | The varlen-mask recompile test's block compiled with Inductor: graphs after each new prompt length. |
