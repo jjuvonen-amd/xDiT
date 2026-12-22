@@ -28,6 +28,13 @@ def main():
 
     xargs = vars(xFuserArgs.add_runner_args(FlexibleArgumentParser()).parse_args(argv[cut + 1 :]))
     xargs["prompt"] = torch.load("/ref/fewstep_a/text.pt")["prompt"]
+    vae_mode = os.environ.get("SANA_VAE_COMPILE", "")  # experiment: "", "plain" or "nhwc"
+    if vae_mode:
+        from xfuser.model_executor.models.runner_models import sana_video25 as runner_module
+
+        for cls in (runner_module.xFuserSanaVideo25Model, runner_module.xFuserSanaVideo25FewStepModel):
+            cls._compiles_vae_decoder = lambda self: True
+            cls._vae_decoder_compile_options = lambda self, m=vae_mode: {"nhwc_convs": m == "nhwc", "static_shapes": True}
     runner = xFuserModelRunner(xargs)
     input_args = runner.preprocess_args(xargs)
     runner.initialize(input_args)
@@ -58,7 +65,9 @@ def main():
         torch.cuda.synchronize()
         t0 = time.perf_counter()
         with torch.inference_mode():  # as the runner's run(), so compiled graphs see the warmup's tensors
-            model._run_pipe(input_args)
+            output = model._run_pipe(input_args)
+        if os.environ.get("SANA_SAVE_FRAMES") and dist.get_rank() == 0:
+            torch.save(torch.from_numpy(output.videos[0]), os.environ["SANA_SAVE_FRAMES"])
         torch.cuda.synchronize()
         runs.append({"total": time.perf_counter() - t0, **{k: sum(v) for k, v in times.items()}})
     steps = input_args["num_inference_steps"]

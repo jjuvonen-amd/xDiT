@@ -24,3 +24,6 @@ container layout below; paths are hard-coded.
 - `final_evidence.sh`: every check above, in sequence on exclusive GPUs, on the committed tree; mutation checks last.
 - `xdit.sh`, `mp4_frames.py`, `tiles.py`, `audio_cmp.py`, `vae_lastframe.py`: end-to-end runs and their comparison
   by frame tiles and by audio spectrum and envelope.
+- `profile_request.py` (`profile_request.sh`), `analyze_trace.py`, `exposed_comm.py`, `comm_split.py`,
+  `gemm_shapes.py`, `attnres_bench.py`: the request-level timeline breakdown (phases, kernel categories, exposed collectives, GEMM shapes).
+- `final_evidence2.sh`: the checks above for the optimization commit, plus whole-node timings.
