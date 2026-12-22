@@ -21,5 +21,6 @@ container layout below; paths are hard-coded.
 - `probe_backends.py`, `profile_forward.py`, `trace_kernels.py`, `kv_gemm_bench.py`: attention backends at the
   model's shapes, a forward profile and its kernel breakdown, and the linear-attention state GEMM.
 - `mutate.sh`, `mutate2.sh`, `cfg_test.sh`, `compile_test.sh`: mutation checks of the tests.
+- `final_evidence.sh`: every check above, in sequence on exclusive GPUs, on the committed tree; mutation checks last.
 - `xdit.sh`, `mp4_frames.py`, `tiles.py`, `audio_cmp.py`, `vae_lastframe.py`: end-to-end runs and their comparison
   by frame tiles and by audio spectrum and envelope.
