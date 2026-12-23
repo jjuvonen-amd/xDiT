@@ -27,3 +27,6 @@ container layout below; paths are hard-coded.
 - `profile_request.py` (`profile_request.sh`), `analyze_trace.py`, `exposed_comm.py`, `comm_split.py`,
   `gemm_shapes.py`, `attnres_bench.py`: the request-level timeline breakdown (phases, kernel categories, exposed collectives, GEMM shapes).
 - `final_evidence2.sh`: the checks above for the optimization commit, plus whole-node timings.
+- `sweep.sh`, `sweep_summary.py`: the 1344x768 timing sweep (5 s and 15 s, both models, 1 and 8 GPUs, SDPA and
+  AITER_BF16 on the softmax layers); each configuration is one warmup request and two timed requests through
+  `phases.py`.
