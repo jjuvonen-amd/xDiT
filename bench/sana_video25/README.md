@@ -29,4 +29,4 @@ container layout below; paths are hard-coded.
 - `final_evidence2.sh`: the checks above for the optimization commit, plus whole-node timings.
 - `sweep.sh`, `sweep_summary.py`: the 1344x768 timing sweep (5 s and 15 s, both models, 1 and 8 GPUs, SDPA and
   AITER_BF16 on the softmax layers); each configuration is one warmup request and two timed requests through
-  `phases.py`.
+  `phases.py`. `sweep4.sh` runs the few-step model at 4 steps the same way.

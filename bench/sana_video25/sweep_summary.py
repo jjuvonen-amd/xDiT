@@ -9,10 +9,10 @@ import os
 import re
 
 rows = []
-for path in sorted(glob.glob("/work/results/timing/sweep_*.json")):
+for path in sorted(p for p in glob.glob("/work/results/timing/sweep_*.json") if not p.endswith("sweep_summary.json")):
     r = json.load(open(path))
     name = r["name"]
-    m = re.match(r"sweep_(fewstep|base)_(\d+)s_(g1|u8|cfg2u4)_(sdpa|aiter)", name)
+    m = re.match(r"sweep_(fewstep4|fewstep|base)_(\d+)s_(g1|u8|cfg2u4)_(sdpa|aiter)", name)
     if not m:
         continue
     model, dur, layout, backend = m.groups()
