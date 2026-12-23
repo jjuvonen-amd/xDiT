@@ -9,7 +9,7 @@ container layout below; paths are hard-coded.
 | `/app/Sana` | a checkout of NVlabs/Sana (the upstream reference) |
 | `/work` | these scripts, `logs/`, `results/` |
 | `/ref` | reference dumps written by `ref_run.py` |
-| `/opt/brr` | the node's GPU scheduler (`brr run`); the shell wrappers launch every GPU job through it |
+| `/opt/brr` | a GPU job launcher wrapper (`/opt/brr/brr run ...`); replace it with your own launcher, or drop the prefix to run the command directly |
 
 - `ref_run.py` (`ref.sh`): unmodified upstream inference with per-call dumps. Upstream imports packages the
   xDiT image lacks; `stubs/` (a timm stand-in and an auto-stub `sitecustomize.py` for `STUB_MODULES`) covers them.
